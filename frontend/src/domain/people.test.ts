@@ -6,11 +6,11 @@ import { sprintMetrics } from './sprints';
 import { ANGEL, configAllPeople, done, FERNANDO, issue, OTRO, PAMELA, snapshot, sprint } from './testkit';
 
 const issues = [
-
-    // La historia está asignada a Pamela, pero las UE son sus subtareas.
+    // La UE es la historia, de Pamela; su subtarea, de Fernando, no cuenta.
     issue({ key: 'CSE-714', assignee: PAMELA }),
-    issue({ key: 'CSE-715', level: 'subtask', parentKey: 'CSE-714', assignee: FERNANDO, ...done('CSE') }),
-    issue({ key: 'CSE-716', level: 'subtask', parentKey: 'CSE-714', assignee: ANGEL }),
+    issue({ key: 'CSE-717', level: 'subtask', parentKey: 'CSE-714', assignee: FERNANDO }),
+    issue({ key: 'CSE-715', assignee: FERNANDO, ...done('CSE') }),
+    issue({ key: 'CSE-716', assignee: ANGEL }),
     issue({ key: 'SGCC-7', assignee: FERNANDO }),
     issue({ key: 'SGCC-8' }),
     issue({ key: 'CSE-1', assignee: OTRO, ...done('CSE') }),
@@ -20,10 +20,10 @@ const issues = [
 const model = buildModel(snapshot(issues, [], {}, undefined, configAllPeople));
 
 describe('avance por persona', () => {
-  it('usa el responsable de cada UE y no el de la historia padre', () => {
+  it('usa el responsable de la historia y no el de sus subtareas', () => {
     const rows = peopleRows(model, EMPTY_FILTERS, false);
     const pam = rows.find((r) => r.id === 'pam')!;
-    expect(pam.total).toBe(0);
+    expect(pam.total).toBe(1);
     const fer = rows.find((r) => r.id === 'fer')!;
     expect(fer.total).toBe(2);
     expect(fer.completedPct).toBe(50);
@@ -123,6 +123,6 @@ describe('personas incluidas en las métricas', () => {
     snap.config = { ...snap.config, includeUnassigned: false };
     const m = buildModel(snap);
     expect(peopleRows(m, EMPTY_FILTERS, false).map((r) => r.id)).toEqual(['fer', 'ang']);
-    expect(m.excluded.otherAssignees).toBe(2);
+    expect(m.excluded.otherAssignees).toBe(3);
   });
 });

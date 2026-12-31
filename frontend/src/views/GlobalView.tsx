@@ -55,16 +55,16 @@ const DURATION_ISSUE: Record<string, string> = {
   'fechas-invertidas': 'vencimiento anterior al inicio',
 };
 
-/** Proyecto cuyo avance ponderado por duración de épicos se muestra destacado. */
-const SCHEDULE_PROJECT = 'SGCC';
+/** Proyectos cuyo avance ponderado por duración de épicos se muestra destacado. En Consolidado, el primero. */
+const SCHEDULE_PROJECTS = ['SGCC', 'SGP'];
 
 /**
- * Avance del SGCC ponderado por la duración de sus épicos, comparado con lo que ya
+ * Avance del proyecto ponderado por la duración de sus épicos, comparado con lo que ya
  * debería llevarse según el calendario de esos mismos épicos. Siempre sobre el proyecto
  * completo: los filtros de persona, estado y épico no lo cambian.
  */
-function ScheduleProgressCard({ model }: { model: Model }) {
-  const project = model.projects.find((p) => p.key === SCHEDULE_PROJECT);
+function ScheduleProgressCard({ model, projectKey }: { model: Model; projectKey: string }) {
+  const project = model.projects.find((p) => p.key === projectKey);
   if (!project) return null;
   const f = { ...EMPTY_FILTERS, project: project.key };
   const w = weightedProgress(model, f);
@@ -145,20 +145,21 @@ export function GlobalView({ model }: { model: Model }) {
   const scopeLabel = filters.project ? model.projects.find((p) => p.key === filters.project)?.label : 'todos los proyectos';
   const durationUnit = model.config.duration.mode === 'businessDays' ? 'días hábiles' : 'días';
   const w = o.weighted;
+  const scheduleProject = filters.project ?? SCHEDULE_PROJECTS[0];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ProjectTabs model={model} />
         <p className="text-xs text-ink-2">
-          Unidad de conteo: subtareas cuando existen; si no, la historia, tarea o error. Los épicos no se cuentan.
+          Unidad de conteo: historias, tareas y errores. Las subtareas y los épicos no se cuentan.
         </p>
       </div>
       <FilterBar model={model} hide={['project']} />
 
       {/* Indicadores principales -------------------------------------------- */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {(!filters.project || filters.project === SCHEDULE_PROJECT) && <ScheduleProgressCard model={model} />}
+        {SCHEDULE_PROJECTS.includes(scheduleProject) && <ScheduleProgressCard model={model} projectKey={scheduleProject} />}
         {SHOW_WEIGHTED_COLS && (
         <Card
           title="Avance ponderado por duración"
@@ -186,7 +187,7 @@ export function GlobalView({ model }: { model: Model }) {
             {w.epicsPendingDecomposition.length > 0 && !filters.person && (
               <Notice>
                 {plural(w.epicsPendingDecomposition.length, 'épico aún no tiene', 'épicos aún no tienen')} historias ni
-                subtareas; su duración cuenta con 0 % de avance:{' '}
+                tareas; su duración cuenta con 0 % de avance:{' '}
                 {w.epicsPendingDecomposition.map((e) => e.key).join(', ')}.
               </Notice>
             )}

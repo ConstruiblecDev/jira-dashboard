@@ -23,7 +23,7 @@ export interface WeightedProgress {
   /** Épicos de la selección con duración, que aportan peso. */
   epicsCounted: number;
   epicsWithoutDuration: Epic[];
-  /** Épicos con duración pero sin historias ni subtareas: pesan y aportan 0 %. */
+  /** Épicos con duración pero sin historias ni tareas: pesan y aportan 0 %. */
   epicsPendingDecomposition: Epic[];
   /** Actividades de la selección sin épico: se cuentan pero no tienen peso. */
   unitsWithoutEpic: number;

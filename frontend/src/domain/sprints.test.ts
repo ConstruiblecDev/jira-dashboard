@@ -30,12 +30,13 @@ const S2 = sprint({
 const ev = (at: string, field: ChangeEvent['field'], from: string, to: string): ChangeEvent => ({ at, field, from, to });
 
 const issues = [
-  // Historia sin subtareas, en el sprint desde el inicio, terminada a tiempo.
+  // Historia en el sprint desde el inicio, terminada a tiempo.
   issue({ key: 'SGCC-7', created: '2026-10-26T00:00:00Z', sprintIds: [739], ...done('SGCC') }),
-  // Historia con dos subtareas, arrastrada al Sprint 2 al cerrar el Sprint 1.
-  issue({ key: 'SGCC-8', created: '2026-10-26T00:00:00Z', sprintIds: [739, 743], ...done('SGCC') }),
-  issue({ key: 'SGCC-9', level: 'subtask', parentKey: 'SGCC-8', created: '2026-10-30T00:00:00Z', sprintIds: [739, 743], ...done('SGCC') }),
-  issue({ key: 'SGCC-10', level: 'subtask', parentKey: 'SGCC-8', created: '2026-10-30T00:00:00Z', sprintIds: [739, 743], ...done('SGCC') }),
+  // Dos historias creadas durante el Sprint 1 y arrastradas al Sprint 2 al cerrarlo.
+  issue({ key: 'SGCC-9', created: '2026-10-30T00:00:00Z', sprintIds: [739, 743], ...done('SGCC') }),
+  issue({ key: 'SGCC-10', created: '2026-10-30T00:00:00Z', sprintIds: [739, 743], ...done('SGCC') }),
+  // Las subtareas no cuentan en el sprint.
+  issue({ key: 'SGCC-11', level: 'subtask', parentKey: 'SGCC-10', created: '2026-10-30T00:00:00Z', sprintIds: [739, 743] }),
   // Estaba en el Sprint 1 y se pasó a mano al Sprint 2 antes de que este empezara.
   issue({ key: 'SGCC-21', created: '2026-10-26T00:00:00Z', sprintIds: [743] }),
   // Se agregó al Sprint 2 ya iniciado.
@@ -49,15 +50,16 @@ const changelogs: Record<string, ChangeEvent[]> = {
     ev('2026-10-27T00:00:00.000Z', 'sprint', '', '739'),
     ev('2026-11-04T00:00:00.000Z', 'status', '10216', '10219'),
   ],
-  'SGCC-8': [
-    ev('2026-10-27T00:00:00.000Z', 'sprint', '', '739'),
-    ev('2026-11-06T12:44:20.642Z', 'sprint', '739', '739, 743'),
-    ev('2026-11-07T00:00:00.000Z', 'status', '10216', '10219'),
-  ],
   // Terminada antes del cierre del Sprint 1.
-  'SGCC-9': [ev('2026-11-05T19:46:07.200Z', 'status', '10216', '10219')],
+  'SGCC-9': [
+    ev('2026-11-05T19:46:07.200Z', 'status', '10216', '10219'),
+    ev('2026-11-06T12:44:20.642Z', 'sprint', '739', '739, 743'),
+  ],
   // Terminada después del cierre, ya en el Sprint 2.
-  'SGCC-10': [ev('2026-11-08T00:00:00.000Z', 'status', '10216', '10219')],
+  'SGCC-10': [
+    ev('2026-11-06T12:44:20.642Z', 'sprint', '739', '739, 743'),
+    ev('2026-11-08T00:00:00.000Z', 'status', '10216', '10219'),
+  ],
   'SGCC-21': [
     ev('2026-10-27T00:00:00.000Z', 'sprint', '', '739'),
     ev('2026-11-02T00:00:00.000Z', 'sprint', '739', '743'),
@@ -75,9 +77,9 @@ const s2 = model.sprintById.get(743)!;
 describe('reconstrucción del historial', () => {
   it('deshace los cambios de sprint', () => {
     const t = (iso: string) => Date.parse(iso);
-    expect(sprintsAt(model, 'SGCC-8', t('2026-10-26T12:00:00Z'))).toEqual([]);
-    expect(sprintsAt(model, 'SGCC-8', t('2026-11-06T12:44:20.448Z'))).toEqual([739]);
-    expect(sprintsAt(model, 'SGCC-8', t('2026-11-06T13:00:00Z'))).toEqual([739, 743]);
+    expect(sprintsAt(model, 'SGCC-21', t('2026-10-26T12:00:00Z'))).toEqual([]);
+    expect(sprintsAt(model, 'SGCC-10', t('2026-11-06T12:44:20.448Z'))).toEqual([739]);
+    expect(sprintsAt(model, 'SGCC-10', t('2026-11-06T13:00:00Z'))).toEqual([739, 743]);
   });
 
   it('deshace los cambios de estado', () => {
@@ -92,7 +94,7 @@ describe('sprint cerrado con historial', () => {
   const join = Object.fromEntries(m.scope.map((s) => [s.unit.key, s.join]));
   const atClose = Object.fromEntries(m.scope.map((s) => [s.unit.key, s.categoryAtRef]));
 
-  it('el alcance son las UE presentes al cierre, sin la historia padre', () => {
+  it('el alcance son las UE presentes al cierre, sin subtareas', () => {
     expect(Object.keys(join).sort()).toEqual(['SGCC-10', 'SGCC-7', 'SGCC-9']);
     expect(m.mode).toBe('historial');
   });
@@ -164,7 +166,7 @@ describe('sin historial (aproximado)', () => {
     expect(m.completed).toBe(2);
   });
 
-  it('no cuenta dos veces una UE terminada en el sprint anterior y arrastrada con su historia', () => {
+  it('no cuenta dos veces una UE terminada en el sprint anterior y arrastrada', () => {
     const m = sprintMetrics(approx, approx.sprintById.get(743)!);
     expect(m.alreadyDone.map((u) => u.key)).toContain('SGCC-9');
     expect(m.scope.map((s) => s.unit.key)).toContain('SGCC-10');
@@ -191,7 +193,7 @@ describe('sprints combinados', () => {
     expect(c.pct).toBeCloseTo((3 / 7) * 100);
     expect([c.committed, c.carried, c.added, c.removed]).toEqual([2, 1, 4, 1]);
     expect(c.removedKnown).toBe(true);
-    // compromiso: S1 = SGCC-7 (hecha; las subtareas se crearon después del inicio), S2 = 2 (1 hecha)
+    // compromiso: S1 = SGCC-7 (hecha; las otras dos se crearon después del inicio), S2 = 2 (1 hecha)
     expect(c.commitmentTotal).toBe(3);
     expect(c.commitmentPct).toBeCloseTo((2 / 3) * 100);
     expect(c.counts.COMPLETADA).toBe(3);
