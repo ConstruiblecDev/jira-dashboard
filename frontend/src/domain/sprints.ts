@@ -157,10 +157,10 @@ function withHistory(model: Model, sprint: SprintInfo, units: Unit[], start: num
   const alreadyDone: Unit[] = [];
 
   for (const u of units) {
-    const memberAt = (t: number) => t >= u.created && sprintsAt(model, u.membershipKey, t).includes(sprint.id);
+    const memberAt = (t: number) => t >= u.created && sprintsAt(model, u.key, t).includes(sprint.id);
 
     // Momentos en que la pertenencia pudo cambiar dentro de la ventana del sprint.
-    const times = (model.history!.get(u.membershipKey) ?? [])
+    const times = (model.history!.get(u.key) ?? [])
       .filter((e) => e.field === 'sprint' && e.time > start && e.time <= ref)
       .map((e) => e.time);
     if (u.created > start && u.created <= ref) times.push(u.created);
@@ -180,7 +180,7 @@ function withHistory(model: Model, sprint: SprintInfo, units: Unit[], start: num
     if (joinedAt === null) continue; // nunca estuvo en el sprint
 
     if (!atRef) {
-      const after = leftAt !== null ? sprintsAt(model, u.membershipKey, leftAt) : [];
+      const after = leftAt !== null ? sprintsAt(model, u.key, leftAt) : [];
       removed.push({ unit: u, leftAt, movedTo: after.filter((id) => id !== sprint.id) });
       continue;
     }
@@ -193,9 +193,9 @@ function withHistory(model: Model, sprint: SprintInfo, units: Unit[], start: num
     let join: JoinKind = 'comprometida';
     let carriedFrom: number | null = null;
     if (atStart) {
-      carriedFrom = closedSprintNear(model, sprint, sprintsAt(model, u.membershipKey, start), start, 'before');
+      carriedFrom = closedSprintNear(model, sprint, sprintsAt(model, u.key, start), start, 'before');
     } else {
-      carriedFrom = closedSprintNear(model, sprint, sprintsAt(model, u.membershipKey, joinedAt - 1), joinedAt, 'near');
+      carriedFrom = closedSprintNear(model, sprint, sprintsAt(model, u.key, joinedAt - 1), joinedAt, 'near');
       join = carriedFrom !== null ? 'arrastrada' : 'agregada';
     }
 
@@ -225,7 +225,7 @@ function approximate(model: Model, sprint: SprintInfo, units: Unit[], start: num
     const changed = u.statusCategoryChanged;
     if (u.category === 'COMPLETADA' && changed !== null) {
       // Terminada antes de entrar, o dentro de un sprint anterior que la incluía
-      // (p. ej. una subtarea cuya historia se arrastró): el logro es de ese sprint.
+      // (p. ej. una HU terminada que se arrastró): el logro es de ese sprint.
       const earlierOwner = u.sprintIds.some((id) => {
         const p = model.sprintById.get(id);
         if (!p || id === sprint.id || p.state !== 'closed' || !p.startDate || !p.completeDate) return false;

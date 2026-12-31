@@ -23,34 +23,17 @@ describe('unidades de ejecución', () => {
   );
   const keys = model.units.map((u) => u.key);
 
-  it('usa las subtareas cuando existen y la historia cuando no', () => {
-    expect(keys).toContain('SGCC-7');
-    expect(keys).toContain('SGCC-9');
-    expect(keys).toContain('SGCC-10');
-    expect(keys).not.toContain('SGCC-8');
+  it('cuenta historias, tareas y errores, no sus subtareas ni los épicos', () => {
+    expect(keys).toEqual(['CSE-1', 'CSE-714', 'SGCC-7', 'SGCC-8']);
   });
 
-  it('trata igual a tareas y errores', () => {
-    expect(keys).toContain('CSE-715');
-    expect(keys).not.toContain('CSE-714');
-    expect(keys).toContain('CSE-1');
-  });
-
-  it('no cuenta épicos como actividades', () => {
-    expect(keys).not.toContain('SGCC-1');
-    expect(model.units).toHaveLength(5);
-  });
-
-  it('las subtareas heredan el épico y la pertenencia a sprint del padre', () => {
-    const st = model.unitByKey.get('SGCC-9')!;
-    expect(st.epicKey).toBe('SGCC-1');
-    expect(st.membershipKey).toBe('SGCC-8');
-    expect(model.unitByKey.get('CSE-715')!.epicKey).toBe('CSE-670');
+  it('cada actividad usa su propio épico y sprint', () => {
+    expect(model.unitByKey.get('SGCC-8')).toMatchObject({ epicKey: 'SGCC-1', sprintIds: [739] });
     expect(model.unitByKey.get('CSE-1')!.epicKey).toBeNull();
   });
 
   it('enlaza cada épico con sus unidades', () => {
-    expect(model.epicByKey.get('SGCC-1')!.unitKeys).toEqual(['SGCC-7', 'SGCC-9', 'SGCC-10']);
+    expect(model.epicByKey.get('SGCC-1')!.unitKeys).toEqual(['SGCC-7', 'SGCC-8']);
   });
 });
 
@@ -146,16 +129,13 @@ describe('razón de no cumplimiento', () => {
     snapshot([
       epic('SGCC-1', '2026-10-29', '2026-11-06'),
       issue({ key: 'SGCC-40', parentKey: 'SGCC-1', nonComplianceReason: 'Falta información del cliente' }),
-      issue({ key: 'SGCC-41', level: 'subtask', parentKey: 'SGCC-40' }),
-      issue({ key: 'SGCC-42', level: 'subtask', parentKey: 'SGCC-40', nonComplianceReason: 'Propia' }),
       issue({ key: 'SGCC-43', parentKey: 'SGCC-1' }),
     ]),
   );
   const reason = (k: string) => model.units.find((u) => u.key === k)?.nonComplianceReason;
 
-  it('las subtareas sin razón propia usan la de su HU', () => {
-    expect(reason('SGCC-41')).toBe('Falta información del cliente');
-    expect(reason('SGCC-42')).toBe('Propia');
+  it('es la de la propia HU', () => {
+    expect(reason('SGCC-40')).toBe('Falta información del cliente');
     expect(reason('SGCC-43')).toBeNull();
   });
 });
@@ -185,10 +165,10 @@ describe('restricciones', () => {
     snapshot(
       [
         epic('SGCC-1', '2026-10-29', '2026-11-06'),
-        // Historia cuya única hija es una restricción: sigue siendo su propia UE.
+        // Historia con una restricción como subtarea.
         issue({ key: 'SGCC-7', parentKey: 'SGCC-1', sprintIds: [739], assignee: FERNANDO }),
         restriction('SGCC-20', 'SGCC-7', { typeName: 'restricción', assignee: PAMELA, links: [blocks('SGCC-8'), blocks('SGCC-7')] }),
-        // Historia con subtarea real y una restricción: la UE es solo la subtarea.
+        // Historia con subtarea real y una restricción: la UE es la historia.
         issue({ key: 'SGCC-8', parentKey: 'SGCC-1', typeName: 'Tarea' }),
         issue({ key: 'SGCC-9', level: 'subtask', parentKey: 'SGCC-8', assignee: ANGEL }),
         restriction('SGCC-21', 'SGCC-8', { ...done('SGCC'), statusCategoryChanged: '2026-10-05T00:00:00.000Z' }),
@@ -210,12 +190,7 @@ describe('restricciones', () => {
     expect(keys).not.toContain('SGCC-20');
     expect(keys).not.toContain('SGCC-21');
     expect(keys).not.toContain('SGCC-22');
-    expect(model.epicByKey.get('SGCC-1')!.unitKeys).toEqual(['SGCC-7', 'SGCC-9']);
-  });
-
-  it('una historia cuyas únicas hijas son restricciones es su propia UE', () => {
-    expect(keys).toContain('SGCC-7');
-    expect(keys).not.toContain('SGCC-8');
+    expect(model.epicByKey.get('SGCC-1')!.unitKeys).toEqual(['SGCC-7', 'SGCC-8']);
   });
 
   it('reconoce el tipo sin distinguir mayúsculas ni tildes', () => {
@@ -268,15 +243,17 @@ describe('restricciones por título', () => {
       sub('SGCC-21', 'RESTRICCION: acceso a Auth0'),
       sub('SGCC-22', 'Restricciones del Sprint 1'),
       sub('SGCC-23', 'Enviar tarifa y restricción a las OTAs'),
+      issue({ key: 'SGCC-24', summary: 'Restricción · Tarea suelta' }),
     ]),
   );
 
   it('reconoce el singular al inicio, con emoji o sin tilde, y no lo cuenta como actividad', () => {
-    expect(model.restrictions.map((r) => [r.key, r.kind, r.restricts[0].key])).toEqual([
+    expect(model.restrictions.map((r) => [r.key, r.kind, r.restricts[0]?.key])).toEqual([
       ['SGCC-20', 'tipo', 'SGCC-7'],
       ['SGCC-21', 'tipo', 'SGCC-7'],
+      ['SGCC-24', 'tipo', undefined],
     ]);
-    expect(model.units.map((u) => u.key)).toEqual(['SGCC-22', 'SGCC-23']);
+    expect(model.units.map((u) => u.key)).toEqual(['SGCC-7']);
   });
 
   it('no toma la etiqueta «restriccion» como encargado', () => {
@@ -297,9 +274,9 @@ describe('personas incluidas en las métricas', () => {
 
   it('deja fuera las UE de otras personas y las cuenta aparte', () => {
     const model = buildModel(snapshot(issues));
-    expect(model.units.map((u) => u.key)).toEqual(['CSE-2', 'SGCC-7', 'SGCC-10']);
+    expect(model.units.map((u) => u.key)).toEqual(['SGCC-7', 'SGCC-10']); // CSE-1 es de Pamela, aunque su subtarea sea de Angel
     expect(model.epicByKey.get('SGCC-1')!.unitKeys).toEqual(['SGCC-7', 'SGCC-10']);
-    expect(model.excluded.otherAssignees).toBe(2);
+    expect(model.excluded.otherAssignees).toBe(3);
     expect(model.excluded.issues).toBe(0);
     expect(model.metricsFilterActive).toBe(true);
     expect(model.metricsPeople.map((p) => p.accountId)).toEqual(['fer', 'ang']);
@@ -309,8 +286,8 @@ describe('personas incluidas en las métricas', () => {
     const snap = snapshot(issues);
     snap.config = { ...snap.config, includeUnassigned: false };
     const model = buildModel(snap);
-    expect(model.units.map((u) => u.key)).toEqual(['CSE-2', 'SGCC-7']);
-    expect(model.excluded.otherAssignees).toBe(3);
+    expect(model.units.map((u) => u.key)).toEqual(['SGCC-7']);
+    expect(model.excluded.otherAssignees).toBe(4);
     expect(model.countsUnassigned).toBe(false);
   });
 
@@ -337,11 +314,11 @@ describe('etiquetas descartadas (excludeLabels)', () => {
         epic('SGCC-2', '2026-11-09', '2026-11-10', { labels }),
         issue({ key: 'SGCC-10', parentKey: 'SGCC-1' }),
         issue({ key: 'SGCC-11', parentKey: 'SGCC-1', labels }),
-        sub('SGCC-12', 'SGCC-11'), // hereda el descarte de su padre
+        sub('SGCC-12', 'SGCC-11'),
         issue({ key: 'SGCC-13', parentKey: 'SGCC-1' }),
         sub('SGCC-14', 'SGCC-13', { labels }),
         sub('SGCC-15', 'SGCC-13'),
-        issue({ key: 'SGCC-16', parentKey: 'SGCC-1' }), // todas sus subtareas descartadas: es su propia UE
+        issue({ key: 'SGCC-16', parentKey: 'SGCC-1' }), // descartar una subtarea no descarta su HU
         sub('SGCC-17', 'SGCC-16', { labels }),
         issue({ key: 'SGCC-20', parentKey: 'SGCC-2' }), // sin etiqueta, pero su épico la tiene
         issue({ key: 'CSE-1', labels }), // el otro proyecto no configura etiquetas
@@ -355,10 +332,10 @@ describe('etiquetas descartadas (excludeLabels)', () => {
 
   it('quita épicos y actividades etiquetados y lo que cuelga de ellos', () => {
     expect(m.epics.map((e) => e.key)).toEqual(['SGCC-1']);
-    expect(m.units.map((u) => u.key)).toEqual(['CSE-1', 'SGCC-10', 'SGCC-15', 'SGCC-16']);
+    expect(m.units.map((u) => u.key)).toEqual(['CSE-1', 'SGCC-10', 'SGCC-13', 'SGCC-16']);
   });
 
-  it('cuenta cada incidencia excluida una sola vez', () => {
-    expect(m.excluded).toMatchObject({ epics: 1, issues: 5 });
+  it('cuenta las actividades excluidas, sin sus subtareas', () => {
+    expect(m.excluded).toMatchObject({ epics: 1, issues: 2 });
   });
 });

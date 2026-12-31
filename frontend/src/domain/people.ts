@@ -18,8 +18,8 @@ export interface PersonRow {
 }
 
 /**
- * Carga y avance por responsable actual (campo Assignee de cada UE: la subtarea,
- * no su historia). El filtro de persona no se aplica aquí: la vista compara personas.
+ * Carga y avance por responsable actual (campo Assignee de cada UE: la historia
+ * o tarea, no sus subtareas). El filtro de persona no se aplica aquí: la vista compara personas.
  *
  * Con `teamOnly`, solo aparecen las personas configuradas y la categoría Sin asignar.
  */
@@ -77,8 +77,8 @@ function sortPeople<T extends PersonHeader>(model: Model, rows: T[], size: (r: T
 }
 
 /**
- * Carga y avance por responsable actual (campo Assignee de cada UE: la subtarea,
- * no su historia). El filtro de persona no se aplica aquí: la vista compara personas.
+ * Carga y avance por responsable actual (campo Assignee de cada UE: la historia
+ * o tarea, no sus subtareas). El filtro de persona no se aplica aquí: la vista compara personas.
  *
  * Con `teamOnly`, solo aparecen las personas configuradas y la categoría Sin asignar.
  * Si hay personas con includeInMetrics, solo aparecen ellas (y Sin asignar si cuenta).

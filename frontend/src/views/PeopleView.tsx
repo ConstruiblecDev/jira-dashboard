@@ -74,7 +74,7 @@ export function PeopleView({ model }: { model: Model }) {
         )}
       </div>
       <p className="text-xs text-ink-2">
-        Responsable = campo Assignee actual de cada actividad (la subtarea, no su historia).{' '}
+        Responsable = campo Assignee actual de cada actividad (la historia o tarea, no sus subtareas).{' '}
         {model.metricsFilterActive &&
           `Solo cuentan ${model.metricsPeople.map((p) => p.name).join(', ')}${model.countsUnassigned ? ' y las actividades sin asignar' : ''}. `}
         {mode === 'todo'
@@ -290,7 +290,7 @@ function SprintPeople({ model, teamOnly }: { model: Model; teamOnly: boolean }) 
             </Card>
           </div>
 
-          <Card title="Detalle por persona" subtitle="Selecciona una persona para ver sus historias, tareas y subtareas en estos sprints.">
+          <Card title="Detalle por persona" subtitle="Selecciona una persona para ver sus historias y tareas en estos sprints.">
             <TableScroll>
               <table className="data-table">
                 <thead>
@@ -421,7 +421,6 @@ function PersonSprintDetail({ model, row, anyStarted }: { model: Model; row: Per
                 </td>
                 <td className="whitespace-nowrap">
                   {su.unit.typeName}
-                  {su.unit.parentKey && <span className="text-muted"> de {su.unit.parentKey}</span>}
                 </td>
                 <td className="whitespace-nowrap">
                   <span className="inline-flex items-center gap-1.5">

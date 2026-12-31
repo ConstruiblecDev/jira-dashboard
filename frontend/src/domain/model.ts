@@ -13,10 +13,9 @@ import { durationDays } from './dates';
 
 /**
  * Unidad de ejecución (UE): la pieza que se cuenta.
- * - Una historia/tarea/error con subtareas aporta sus subtareas (el padre no cuenta).
- * - Una historia/tarea/error sin subtareas es su propia UE.
- * - Los épicos nunca son UE.
- * - Las restricciones (por tipo o por título, ver `Restriction`) nunca son UE ni cuentan como subtareas.
+ * - Cada historia, tarea o error es una UE, con su propio estado, responsable y sprint.
+ * - Las subtareas y los épicos nunca son UE.
+ * - Las restricciones (por tipo o por título, ver `Restriction`) nunca son UE.
  * - Con personas en includeInMetrics, solo las UE de esas personas (y sin asignar, con
  *   includeUnassigned) entran al modelo.
  */
@@ -25,20 +24,15 @@ export interface Unit {
   summary: string;
   projectKey: string;
   typeName: string;
-  isSubtask: boolean;
-  /** Para subtareas: la historia/tarea padre. */
-  parentKey: string | null;
   epicKey: string | null;
   statusId: string;
   statusName: string;
   category: UnitCategory;
   assignee: { accountId: string; displayName: string } | null;
   sprintIds: number[];
-  /** Incidencia cuyo campo Sprint define la pertenencia (las subtareas heredan del padre). */
-  membershipKey: string;
   created: number;
   statusCategoryChanged: number | null;
-  /** Razón de no cumplimiento de Jira; las subtareas sin razón propia usan la del padre. */
+  /** Razón de no cumplimiento de Jira. */
   nonComplianceReason: string | null;
 }
 
@@ -250,22 +244,7 @@ export function buildModel(snapshot: Snapshot): Model {
   };
 
   // --- Jerarquía ------------------------------------------------------------
-  // Las restricciones no cuentan como subtareas: una historia cuyas únicas hijas
-  // son restricciones es su propia UE. Lo mismo con las subtareas descartadas.
   let excludedIssues = 0;
-  const childrenOf = new Map<string, SnapshotIssue[]>();
-  for (const i of snapshot.issues) {
-    if (i.level === 'subtask' && i.parentKey && !isRestriction(i)) {
-      if (isDiscarded(i)) {
-        excludedIssues++;
-        continue;
-      }
-      const list = childrenOf.get(i.parentKey) ?? [];
-      list.push(i);
-      childrenOf.set(i.parentKey, list);
-    }
-  }
-
   const epicOf = (issue: SnapshotIssue): string | null => {
     if (issue.level === 'standard') {
       const parent = issue.parentKey ? issueByKey.get(issue.parentKey) : undefined;
@@ -313,47 +292,28 @@ export function buildModel(snapshot: Snapshot): Model {
     else otherAssignees++;
   };
 
-  const toUnit = (issue: SnapshotIssue, epicKey: string | null, membership: SnapshotIssue): Unit => ({
-    key: issue.key,
-    summary: issue.summary,
-    projectKey: issue.projectKey,
-    typeName: issue.typeName,
-    isSubtask: issue.level === 'subtask',
-    parentKey: issue.level === 'subtask' ? issue.parentKey : null,
-    epicKey,
-    statusId: issue.statusId,
-    statusName: issue.statusName,
-    category: categorize(issue.statusId, config),
-    assignee: issue.assignee,
-    // Las subtareas heredan el sprint del padre; se usa el del padre por consistencia.
-    sprintIds: membership.sprintIds.filter((id) => !excludedSprintIds.has(id)),
-    membershipKey: membership.key,
-    created: Date.parse(issue.created),
-    statusCategoryChanged: ts(issue.statusCategoryChanged),
-    nonComplianceReason: issue.nonComplianceReason ?? (membership !== issue ? membership.nonComplianceReason ?? null : null),
-  });
-
   for (const issue of snapshot.issues) {
     if (issue.level !== 'standard' || isRestriction(issue)) continue;
     const epicKey = epicOf(issue);
-    const subtasks = childrenOf.get(issue.key) ?? [];
     if (isDiscarded(issue) || isExcluded(issue, epicKey)) {
-      excludedIssues += 1 + subtasks.length;
-      continue;
-    }
-    if (subtasks.length === 0) addUnit(toUnit(issue, epicKey, issue));
-    else for (const st of subtasks) addUnit(toUnit(st, epicKey, issue));
-  }
-
-  // Subtareas cuyo padre no se descargó (no debería ocurrir): se cuentan solas.
-  for (const issue of snapshot.issues) {
-    if (issue.level !== 'subtask' || isRestriction(issue)) continue;
-    if (issue.parentKey && (issueByKey.has(issue.parentKey) || isDiscarded(issue))) continue;
-    if (isExcluded(issue, null)) {
       excludedIssues++;
       continue;
     }
-    addUnit(toUnit(issue, null, issue));
+    addUnit({
+      key: issue.key,
+      summary: issue.summary,
+      projectKey: issue.projectKey,
+      typeName: issue.typeName,
+      epicKey,
+      statusId: issue.statusId,
+      statusName: issue.statusName,
+      category: categorize(issue.statusId, config),
+      assignee: issue.assignee,
+      sprintIds: issue.sprintIds.filter((id) => !excludedSprintIds.has(id)),
+      created: Date.parse(issue.created),
+      statusCategoryChanged: ts(issue.statusCategoryChanged),
+      nonComplianceReason: issue.nonComplianceReason ?? null,
+    });
   }
 
   // --- Restricciones --------------------------------------------------------
